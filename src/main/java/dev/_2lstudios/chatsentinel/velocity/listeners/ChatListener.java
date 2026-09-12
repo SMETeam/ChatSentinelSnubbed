@@ -34,7 +34,7 @@ public class ChatListener {
 		}
 
 		// Get event variables
-		String message = event.getMessage();
+		String message = event.getResult().getMessage().orElse(event.getMessage());
 
 		// Get chat player
 		ChatPlayer chatPlayer = plugin.getChatPlayerManager().getPlayer(player);
