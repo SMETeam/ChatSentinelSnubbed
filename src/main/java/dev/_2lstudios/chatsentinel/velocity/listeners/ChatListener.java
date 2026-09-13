@@ -15,7 +15,7 @@ public class ChatListener {
 		this.plugin = plugin;
 	}
 
-	@Subscribe(order = PostOrder.LAST)
+	@Subscribe(order = PostOrder.LATE)
 	public void onChatEvent(PlayerChatEvent event) {
 		if (!event.getResult().isAllowed()) {
 			return;
