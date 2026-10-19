@@ -34,7 +34,6 @@ import net.kyori.adventure.text.serializer.legacy.LegacyComponentSerializer;
 
 import java.nio.file.Path;
 import java.util.Optional;
-import java.util.concurrent.TimeUnit;
 
 @Plugin(
 		id = Constants.ID,
@@ -85,11 +84,6 @@ public class ChatSentinel {
 
 		commandManager.register(commandMeta, chatSentinelCommand);
 
-		server.getScheduler().buildTask(this, () -> {
-			if (generalModule.needsNicknameCompile()) {
-				generalModule.compileNicknamesPattern();
-			}
-		}).delay(1L, TimeUnit.SECONDS).repeat(1L, TimeUnit.SECONDS).schedule();
 	}
 
 	public void dispatchCommmands(ModerationModule moderationModule, ChatPlayer chatPlayer, String[][] placeholders) {

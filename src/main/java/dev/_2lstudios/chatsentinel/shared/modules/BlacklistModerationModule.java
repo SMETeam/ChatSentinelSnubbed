@@ -1,5 +1,6 @@
 package dev._2lstudios.chatsentinel.shared.modules;
 
+import java.util.Arrays;
 import java.util.LinkedHashSet;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
@@ -68,26 +69,16 @@ public class BlacklistModerationModule extends ModerationModule {
 		GeneralModule generalModule = moduleManager.getGeneralModule();
 		WhitelistModule whitelistModule = moduleManager.getWhitelistModule();
 
-		String sanitizedMessage = message;
+		String sanitizedMessage = maskProtectedText(message, generalModule, whitelistModule);
 
 		// Remove the command part
-		if (sanitizedMessage.startsWith("/") && message.contains(" ")) {
-			sanitizedMessage = sanitizedMessage.substring(message.indexOf(" "));
+		if (sanitizedMessage.startsWith("/") && sanitizedMessage.contains(" ")) {
+			sanitizedMessage = sanitizedMessage.substring(sanitizedMessage.indexOf(" "));
 		}
 
-		// Santize it after
+		// Sanitize the remaining message without restoring the protected text jajaja
 		if (generalModule.isSanitizeEnabled()) {
-			sanitizedMessage = generalModule.sanitize(message);
-		}
-
-		// Then if theres a name remove it
-		if (generalModule.isSanitizeNames()) {
-			sanitizedMessage = generalModule.sanitizeNames(message);
-		}
-
-		// Also clear the whitelist matches
-		if (whitelistModule.isEnabled()) {
-			sanitizedMessage = whitelistModule.getPattern().matcher(message).replaceAll("");
+			sanitizedMessage = generalModule.sanitize(sanitizedMessage);
 		}
 
 		Matcher matcher = pattern.matcher(sanitizedMessage);
@@ -104,11 +95,12 @@ public class BlacklistModerationModule extends ModerationModule {
 			if (isFakeMessage()) {
 				hide = true;
 			} else if (isCensorshipEnabled()) {
-				String censoredMessage = pattern.matcher(message).replaceAll(getCensorshipReplacement());
+				String censoredMessage = censorUnprotected(message, generalModule, whitelistModule);
 				if (censoredMessage.equals(message)) {
-					return null;
+					cancelled = true;
+				} else {
+					message = censoredMessage;
 				}
-				message = censoredMessage;
 			} else if (isBlockRawMessage()) {
 				cancelled = true;
 			}
@@ -119,6 +111,38 @@ public class BlacklistModerationModule extends ModerationModule {
 		}
 
 		return null;
+	}
+
+	private String maskProtectedText(String message, GeneralModule generalModule, WhitelistModule whitelistModule) {
+		char[] chars = message.toCharArray();
+		if (generalModule.isSanitizeNames()) {
+			maskMatches(chars, message, generalModule.getNicknamesPattern());
+		}
+		if (whitelistModule.isEnabled()) {
+			maskMatches(chars, message, whitelistModule.getPattern());
+		}
+		return new String(chars);
+	}
+
+	private static void maskMatches(char[] chars, String message, Pattern protectedPattern) {
+		Matcher matcher = protectedPattern.matcher(message);
+		while (matcher.find()) {
+			Arrays.fill(chars, matcher.start(), matcher.end(), ' ');
+		}
+	}
+
+	private String censorUnprotected(String message, GeneralModule generalModule, WhitelistModule whitelistModule) {
+		String checkable = maskProtectedText(message, generalModule, whitelistModule);
+		Matcher matcher = pattern.matcher(checkable);
+		StringBuilder censored = new StringBuilder();
+		int previousEnd = 0;
+		while (matcher.find()) {
+			censored.append(message, previousEnd, matcher.start());
+			censored.append(censorshipReplacement);
+			previousEnd = matcher.end();
+		}
+		censored.append(message, previousEnd, message.length());
+		return censored.toString();
 	}
 
 	@Override

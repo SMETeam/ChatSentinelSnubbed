@@ -1,4 +1,4 @@
-# Commands that require a target player before the message content.
+# Commands that require a target player before the message content, though if doesnt it works the same ykyk
 user-target-commands:
   - msg
   - tell
@@ -7,5 +7,3 @@ user-target-commands:
   - pm
   - dm
   - message
-  - reply
-  - r

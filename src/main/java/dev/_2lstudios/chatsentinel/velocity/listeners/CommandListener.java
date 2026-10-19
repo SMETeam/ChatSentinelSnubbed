@@ -55,10 +55,15 @@ public class CommandListener {
 
         Set<String> userTargetCommands = moduleManager != null ? moduleManager.getUserTargetCommands() : Set.of();
 
+        // Target only
+        if (userTargetCommands.contains(baseCommand) && parts.length == 2) {
+            return;
+        }
+
         String prefix;
         String message;
 
-        if (userTargetCommands.contains(baseCommand) && parts.length >= 3) {
+        if (userTargetCommands.contains(baseCommand)) {
             prefix = parts[0] + " " + parts[1];
             message = joinFrom(parts, 2);
         } else {

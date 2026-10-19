@@ -6,8 +6,7 @@ import java.util.HashSet;
 import java.util.regex.Pattern;
 
 public class GeneralModule {
-	private Pattern nonAlphaNumericPattern = Pattern.compile("[^a-zA-Z0-9]");
-	private Pattern nicknamesPattern = Pattern.compile("");
+	private volatile Pattern nicknamesPattern = Pattern.compile("a^");
 	private Collection<String> nicknames = new HashSet<>();
 	private Collection<String> commands;
 	private boolean sanitize;
@@ -50,33 +49,22 @@ public class GeneralModule {
 		return sanitizeNames;
 	}
 
-	public String removeNonAlphanumeric(String text) {
-		return nonAlphaNumericPattern.matcher(text).replaceAll("");
-	}
-
-	private boolean needsNicknameCompile = false;
-
-	public boolean needsNicknameCompile() {
-		return needsNicknameCompile;
-	}
-
 	public void compileNicknamesPattern() {
-		needsNicknameCompile = false;
-
 		StringBuilder stringBuilder = new StringBuilder();
-		boolean first = true;
 
 		for (String nickname : nicknames) {
-			if (!first) {
+			if (nickname.isEmpty()) {
+				continue;
+			}
+			if (stringBuilder.length() > 0) {
 				stringBuilder.append("|");
-			} else {
-				first = false;
 			}
 
-			stringBuilder.append("(?i)(" + nickname + ")");
+			stringBuilder.append(Pattern.quote(nickname));
 		}
 
-		nicknamesPattern = Pattern.compile(stringBuilder.toString());
+		nicknamesPattern = stringBuilder.length() == 0 ? Pattern.compile("a^")
+				: Pattern.compile("(?i)(?<![a-z0-9_])(?:" + stringBuilder + ")(?![a-z0-9_])");
 	}
 
 	public Pattern getNicknamesPattern() {
@@ -84,19 +72,13 @@ public class GeneralModule {
 	}
 
 	public void addNickname(String nickname) {
-		// Remove alphanumeric to avoid errors
-		nicknames.add(removeNonAlphanumeric(nickname));
-
-		// Compile the pattern with the nicknames
-		needsNicknameCompile = true;
+		nicknames.add(nickname);
+		compileNicknamesPattern();
 	}
 
 	public void removeNickname(String nickname) {
-		// Remove alphanumeric to avoid errors
-		nicknames.remove(removeNonAlphanumeric(nickname));
-		
-		// Compile the pattern with the nicknames
-		needsNicknameCompile = true;
+		nicknames.remove(nickname);
+		compileNicknamesPattern();
 	}
 
 	public String sanitizeNames(String message) {
