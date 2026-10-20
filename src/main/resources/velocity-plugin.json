@@ -1,0 +1,10 @@
+{
+  "id": "chatsentinelsnubbed",
+  "name": "ChatSentinelSnubbed",
+  "version": "1.0.3",
+  "description": "Advanced chat management plugin",
+  "url": "https://github.com/SMETeam/ChatSentinelSnubbed/",
+  "authors": ["2LS, Snubs"],
+  "dependencies": [],
+  "main": "dev._2lstudios.chatsentinel.velocity.ChatSentinel"
+}

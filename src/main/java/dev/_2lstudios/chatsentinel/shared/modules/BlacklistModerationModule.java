@@ -1,7 +1,8 @@
 package dev._2lstudios.chatsentinel.shared.modules;
 
-import java.util.Arrays;
+import java.util.ArrayList;
 import java.util.LinkedHashSet;
+import java.util.List;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
@@ -69,7 +70,7 @@ public class BlacklistModerationModule extends ModerationModule {
 		GeneralModule generalModule = moduleManager.getGeneralModule();
 		WhitelistModule whitelistModule = moduleManager.getWhitelistModule();
 
-		String sanitizedMessage = maskProtectedText(message, generalModule, whitelistModule);
+		String sanitizedMessage = message;
 
 		// Remove the command part
 		if (sanitizedMessage.startsWith("/") && sanitizedMessage.contains(" ")) {
@@ -81,15 +82,12 @@ public class BlacklistModerationModule extends ModerationModule {
 			sanitizedMessage = generalModule.sanitize(sanitizedMessage);
 		}
 
-		Matcher matcher = pattern.matcher(sanitizedMessage);
-		if (matcher.find()) {
+		List<MatchRange> detected = findUnprotectedMatches(sanitizedMessage, generalModule, whitelistModule);
+		if (!detected.isEmpty()) {
 			LinkedHashSet<String> matches = new LinkedHashSet<>();
-			do {
-				String match = matcher.group();
-				if (match != null && !match.isEmpty()) {
-					matches.add(match);
-				}
-			} while (matcher.find());
+			for (MatchRange match : detected) {
+				matches.add(match.text);
+			}
 
 			String matchedWord = String.join(", ", matches); // Join all matched words so like SWEAR, SWEAR etc hopefully
 			if (isFakeMessage()) {
@@ -113,36 +111,69 @@ public class BlacklistModerationModule extends ModerationModule {
 		return null;
 	}
 
-	private String maskProtectedText(String message, GeneralModule generalModule, WhitelistModule whitelistModule) {
-		char[] chars = message.toCharArray();
+	private List<MatchRange> findUnprotectedMatches(String message, GeneralModule generalModule,
+			WhitelistModule whitelistModule) {
+		boolean[] protectedCharacters = new boolean[message.length()];
 		if (generalModule.isSanitizeNames()) {
-			maskMatches(chars, message, generalModule.getNicknamesPattern());
+			markMatches(protectedCharacters, message, generalModule.getNicknamesPattern());
 		}
 		if (whitelistModule.isEnabled()) {
-			maskMatches(chars, message, whitelistModule.getPattern());
+			markMatches(protectedCharacters, message, whitelistModule.getPattern());
 		}
-		return new String(chars);
+
+		List<MatchRange> matches = new ArrayList<>();
+		Matcher matcher = pattern.matcher(message).useAnchoringBounds(false).useTransparentBounds(true);
+		for (int start = 0; start < message.length();) {
+			if (protectedCharacters[start]) {
+				start++;
+				continue;
+			}
+			int end = start + 1;
+			while (end < message.length() && !protectedCharacters[end]) {
+				end++;
+			}
+			matcher.region(start, end);
+			while (matcher.find()) {
+				if (matcher.end() > matcher.start()) {
+					matches.add(new MatchRange(matcher.start(), matcher.end(), matcher.group()));
+				}
+			}
+			start = end;
+		}
+		return matches;
 	}
 
-	private static void maskMatches(char[] chars, String message, Pattern protectedPattern) {
+	private static void markMatches(boolean[] protectedCharacters, String message, Pattern protectedPattern) {
 		Matcher matcher = protectedPattern.matcher(message);
 		while (matcher.find()) {
-			Arrays.fill(chars, matcher.start(), matcher.end(), ' ');
+			for (int i = matcher.start(); i < matcher.end(); i++) {
+				protectedCharacters[i] = true;
+			}
 		}
 	}
 
 	private String censorUnprotected(String message, GeneralModule generalModule, WhitelistModule whitelistModule) {
-		String checkable = maskProtectedText(message, generalModule, whitelistModule);
-		Matcher matcher = pattern.matcher(checkable);
 		StringBuilder censored = new StringBuilder();
 		int previousEnd = 0;
-		while (matcher.find()) {
-			censored.append(message, previousEnd, matcher.start());
+		for (MatchRange match : findUnprotectedMatches(message, generalModule, whitelistModule)) {
+			censored.append(message, previousEnd, match.start);
 			censored.append(censorshipReplacement);
-			previousEnd = matcher.end();
+			previousEnd = match.end;
 		}
 		censored.append(message, previousEnd, message.length());
 		return censored.toString();
+	}
+
+	private static final class MatchRange {
+		private final int start;
+		private final int end;
+		private final String text;
+
+		private MatchRange(int start, int end, String text) {
+			this.start = start;
+			this.end = end;
+			this.text = text;
+		}
 	}
 
 	@Override
